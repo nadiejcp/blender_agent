@@ -1,61 +1,43 @@
-import argparse
-import json
-from run_blender import run_blender
+from agent import generate_script, save_generated_script
+import subprocess
+import python_dotenv
 
+python_dotenv.load_dotenv()
 
-def get_scene():
-    """Ask Blender to describe the current scene"""
-    output = run_blender("scripts/describe_scene.py")
-
-    start = output.find("SCENE_JSON_START")
-    end = output.find("SCENE_JSON_END")
-
-    if start == -1 or end == -1:
-        print("ERROR: Could not read scene from Blender")
-        print(output)
-        return None
-
-    json_text = output[start+16:end].strip()
-    scene = json.loads(json_text)
-    return scene
-
+def run_blender(code_path):
+  subprocess.run([
+    "blender",
+    "--background",
+    "--python",
+    code_path
+  ])
 
 def describe_scene():
-    scene = get_scene()
-    if scene is None:
-        return
+  result = subprocess.run([
+    "blender",
+    "--background",
+    "--python",
+    "scripts/describe_scene.py"
+  ], capture_output=True, text=True)
 
-    print("\nScene objects:\n")
-    for obj in scene:
-        print(f"Name: {obj['name']}")
-        print(f"Location: {obj['location']}")
-        print(f"Size: {obj['dimensions']}")
-        print("-" * 30)
-
-
-def create_object():
-    """Calls a Blender creation script"""
-    result = run_blender("scripts/test_script.py")
-    print(result)
-
-
-def main():
-    parser = argparse.ArgumentParser(description="Blender Character Agent")
-
-    parser.add_argument("-d", "--describe", action="store_true", help="Describe the current scene")
-    parser.add_argument("-c", "--create", type=str, help="Create object (head, body)")
-
-    args = parser.parse_args()
-
-    if args.describe:
-        describe_scene()
-
-    elif args.create:
-        create_object()
-
-    else:
-        print("No action specified. Use -d or -c")
+  return result.stdout
 
 
 if __name__ == "__main__":
-    main()
+  agent = AI_Agent(
+    base_url=os.getenv("BASE_URL"),
+    api_key=os.getenv("API_KEY"),
+    model=os.getenv("MODEL"),
+    temperature=os.getenv("TEMPERATURE"),
+    openai=os.getenv("OPENAI")
+  )
+  user_prompt = input("What do you want to create? ")
+  while user_prompt != 'quit':
+    scene = describe_scene()
+    code = generate_script(user_prompt, scene)
+    save_generated_script(code, user_prompt)
+    run_blender("scripts/runner.py")
+    print("Character updated.")
+    user_prompt = input("What do you want to create (or 'quit')? ")
+
+  
