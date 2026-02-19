@@ -3,6 +3,8 @@ import string
 import os
 from openai import OpenAI
 from ollama import chat
+import re
+from datetime import datetime
 
 class AI_Agent:
   def __init__(self, base_url, api_key, model, temperature, openai):
@@ -69,12 +71,22 @@ class AI_Agent:
         return match.group(1).strip()
     return text.strip()
 
+
   def save_generated_script(self, code, user_prompt):
     FORBIDDEN = ["import os", "subprocess", "open(", "exec(", "eval("]
     for f in FORBIDDEN:
       if f in code:
         raise Exception("Unsafe code detected")
+
+    indented_code = "\n".join("    " + line for line in code.splitlines())
+    with open("runner.py", "r", encoding="utf-8") as f:
+      runner = f.read()
+    pattern = r"# === GENERATED CODE START ===(.*?)# === GENERATED CODE END ==="
+    replacement = f"# === GENERATED CODE START ===\n{indented_code}\n    # === GENERATED CODE END ==="
+    new_runner = re.sub(pattern, replacement, runner, flags=re.DOTALL)
+    with open("runner.py", "w", encoding="utf-8") as f:
+      f.write(new_runner)
     date = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    with open(f'logs/{date}_script_log.txt', 'a') as f:
+    with open(f'logs/{date}_script_log.txt', 'a', encoding="utf-8") as f:
       f.write(f"User prompt: {user_prompt}\n")
       f.write(f"Code:\n{code}\n")

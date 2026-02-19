@@ -9,7 +9,9 @@ def run_blender(code_path):
     "blender",
     "--background",
     "--python",
-    code_path
+    code_path,
+    "--filename",
+    os.getenv("FILENAME")
   ])
 
 def describe_scene():
