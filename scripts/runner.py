@@ -2,21 +2,18 @@ import os
 import bpy
 import argparse
 
-def builder(bpy):
-    # === GENERATED CODE START ===
-    pass
-    # === GENERATED CODE END ===
+# === GENERATED CODE START ===
+def build(bpy):
+    bpy.ops.mesh.primitive_cube_add(size=2, location=(0, 0, 1))
+    cube = bpy.context.object
+    bpy.ops.object.modifier_add(type='SUBSURF')
+    modifier = cube.modifiers['Subdivision']
+    modifier.levels = 2
+# === GENERATED CODE END ===
 
 def main():
-  parser = argparse.ArgumentParser(description="Blender Character Creation Python Execution")
-  parser.add_argument("-f", "--filename", type=str, help="Create object (head, body)")
-  args = parser.parse_args()
-  if not args.filename:
-    raise Exception("No filename provided")
-  if os.path.exists(args.filename):
-    bpy.ops.wm.open_mainfile(filepath=args.filename)
-  builder(bpy)
-  bpy.ops.wm.save_mainfile(filepath=args.filename)
+  build(bpy)
+  bpy.ops.wm.save_mainfile()
 
 if __name__ == "__main__":
   main()

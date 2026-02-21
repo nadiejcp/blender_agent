@@ -1,22 +1,25 @@
-from agent import generate_script, save_generated_script
+from agent import AI_Agent
 import subprocess
-import python_dotenv
+from dotenv import load_dotenv
+import os
 
-python_dotenv.load_dotenv()
+load_dotenv()
+
+BLENDER_PATH = r"C:\Program Files\Blender Foundation\Blender 3.2\blender.exe"
 
 def run_blender(code_path):
   subprocess.run([
-    "blender",
+    BLENDER_PATH,
+    os.getenv("FILENAME"),
     "--background",
     "--python",
     code_path,
-    "--filename",
-    os.getenv("FILENAME")
   ])
 
 def describe_scene():
   result = subprocess.run([
-    "blender",
+    BLENDER_PATH,
+    os.getenv("FILENAME"),
     "--background",
     "--python",
     "scripts/describe_scene.py"
@@ -36,10 +39,23 @@ if __name__ == "__main__":
   user_prompt = input("What do you want to create? ")
   while user_prompt != 'quit':
     scene = describe_scene()
-    code = generate_script(user_prompt, scene)
-    save_generated_script(code, user_prompt)
+    lines = scene.split("\n")
+    start_line = 'SCENE_JSON_START'
+    end_line = 'SCENE_JSON_END'
+    start_index = 0
+    end_index = 0
+    for i, l in enumerate(lines):
+      if l == start_line:
+        start_index = i
+      if l == end_line:
+        end_index = i
+    scene = "\n".join(lines[start_index + 1:end_index])
+    
+    code = agent.generate_script(user_prompt, scene)
+    agent.save_generated_script(code, user_prompt)
     run_blender("scripts/runner.py")
     print("Character updated.")
     user_prompt = input("What do you want to create (or 'quit')? ")
+ 
 
   

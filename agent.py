@@ -9,7 +9,7 @@ from datetime import datetime
 class AI_Agent:
   def __init__(self, base_url, api_key, model, temperature, openai):
     self.openai = openai
-    if openai:
+    if openai == 'True':
       self.client = OpenAI(base_url=base_url, api_key=api_key)
     self.system_prompt = """
       You are writing Python for Blender 3.2.
@@ -35,17 +35,25 @@ class AI_Agent:
   def generate_script(self, user_prompt, scene_description):
     messages = [
       {"role": "system", "content": self.system_prompt},
-      {"role": "user", "content": f"""
-          User request:
-          {user_prompt}
+      {"role": "user",
+        "content": f"""
+You are a Blender Python code generator.
 
-          Current scene:
-          {scene_description}
+Respond ONLY with Python code inside this format:
 
-          Write the build(bpy) function.
-      """}
-    ],
-    if self.openai:
+<CODE>
+def build(bpy):
+    ...
+</CODE>
+
+User request:
+{user_prompt}
+
+Scene:
+{scene_description}
+"""}
+    ]
+    if self.openai == 'True':
       response = self.client.chat.completions.create(
         model=self.model,
         messages = messages,
@@ -57,7 +65,7 @@ class AI_Agent:
         model=self.model,
         messages=messages,
       )
-      raw_code = response.choices[0].message.content
+      raw_code = response.message.content
     code = self.extract_code(raw_code)
     return code
 
@@ -65,28 +73,27 @@ class AI_Agent:
     random_string = ''.join(random.choices(string.ascii_letters + string.digits, k=length))
     return random_string
 
-  def extract_code(text):
-    match = re.search(r"```python(.*?)```", text, re.DOTALL)
+  def extract_code(self, text):
+    match = re.search(r"<CODE>(.*?)</CODE>", text, re.DOTALL)
     if match:
-        return match.group(1).strip()
+      return match.group(1).strip()
     return text.strip()
-
 
   def save_generated_script(self, code, user_prompt):
     FORBIDDEN = ["import os", "subprocess", "open(", "exec(", "eval("]
     for f in FORBIDDEN:
       if f in code:
         raise Exception("Unsafe code detected")
-
-    indented_code = "\n".join("    " + line for line in code.splitlines())
-    with open("runner.py", "r", encoding="utf-8") as f:
+    #indented_code = code.replace("\n", "\n  ")
+    with open("scripts/runner.py", "r", encoding="utf-8") as f:
       runner = f.read()
-    pattern = r"# === GENERATED CODE START ===(.*?)# === GENERATED CODE END ==="
-    replacement = f"# === GENERATED CODE START ===\n{indented_code}\n    # === GENERATED CODE END ==="
+    pattern = r"# === GENERATED CODE START ===\n(.*?)\n# === GENERATED CODE END ==="
+    replacement = f"# === GENERATED CODE START ===\n{code}\n# === GENERATED CODE END ==="
     new_runner = re.sub(pattern, replacement, runner, flags=re.DOTALL)
-    with open("runner.py", "w", encoding="utf-8") as f:
+    with open("scripts/runner.py", "w", encoding="utf-8") as f:
       f.write(new_runner)
     date = datetime.now().strftime("%Y-%m-%d_%H-%M-%S")
-    with open(f'logs/{date}_script_log.txt', 'a', encoding="utf-8") as f:
+    ruta = f'logs/{date}_script_log.txt'
+    with open(ruta, 'a', encoding="utf-8") as f:
       f.write(f"User prompt: {user_prompt}\n")
       f.write(f"Code:\n{code}\n")
