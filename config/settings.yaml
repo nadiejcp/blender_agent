@@ -1,0 +1,22 @@
+# Configuration Settings for Blender AI Agent
+
+bridge:
+  host: "127.0.0.1"
+  port: 9876
+  timeout: 10
+  buffer_size: 65536
+  fallback_subprocess: true
+  blender_executable: "C:\\Program Files\\Blender Foundation\\Blender 3.2\\blender.exe"
+  default_blend_file: "character.blend"
+
+llm:
+  provider: "ollama"  # Options: "openai", "anthropic", "ollama"
+  model: "qwen2.5-coder"
+  temperature: 0.2
+  base_url: "http://localhost:11434/v1"
+  api_key: "not_needed"
+
+agent:
+  max_iterations: 10
+  retry_limit: 3
+  memory_limit: 20

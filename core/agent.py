@@ -1,0 +1,72 @@
+"""
+Main ReAct Agent Loop Engine for Blender AI Agent.
+"""
+
+import re
+from typing import Dict, Any, Optional
+from core.llm import LLMProvider, get_llm_provider
+from core.memory import AgentMemory
+from config.system_prompts import REACT_AGENT_SYSTEM_PROMPT, BLENDER_SYSTEM_PROMPT
+
+class BlenderAgent:
+    def __init__(self, config: Dict[str, Any], tool_dispatcher=None):
+        self.config = config
+        llm_config = config.get("llm", {})
+        self.llm: LLMProvider = get_llm_provider(llm_config)
+        agent_config = config.get("agent", {})
+        self.max_iterations = agent_config.get("max_iterations", 10)
+        self.retry_limit = agent_config.get("retry_limit", 3)
+        self.memory = AgentMemory(max_entries=agent_config.get("memory_limit", 20))
+        self.tool_dispatcher = tool_dispatcher
+        
+        # Initialize memory with combined system prompt
+        full_system_prompt = f"{REACT_AGENT_SYSTEM_PROMPT}\n\n{BLENDER_SYSTEM_PROMPT}"
+        self.memory.set_system_prompt(full_system_prompt)
+
+    def run(self, user_prompt: str) -> str:
+        """Run the ReAct agent loop to fulfill user prompt."""
+        self.memory.add_user_message(user_prompt)
+        
+        for iteration in range(1, self.max_iterations + 1):
+            messages = self.memory.get_messages()
+            response_text = self.llm.chat(messages, temperature=self.config.get("llm", {}).get("temperature", 0.2))
+            self.memory.add_assistant_message(response_text)
+
+            action, action_input, thought = self.parse_react_output(response_text)
+            print(f"\n--- Iteration {iteration} ---")
+            if thought:
+                print(f"[Thought]: {thought}")
+            if action:
+                print(f"[Action]: {action}")
+
+            if action == "finish" or not action:
+                return response_text
+
+            if self.tool_dispatcher:
+                observation = self.tool_dispatcher.dispatch(action, action_input)
+            else:
+                observation = f"No tool dispatcher connected. Simulated execution of {action}."
+
+            print(f"[Observation]: {observation[:300]}..." if len(observation) > 300 else f"[Observation]: {observation}")
+            self.memory.add_observation(observation)
+
+        return "Agent reached maximum iteration limit."
+
+    def parse_react_output(self, text: str):
+        """Parse Thought, Action, and Action Input from LLM output."""
+        thought_match = re.search(r"Thought:\s*(.*?)(?=Action:|$)", text, re.DOTALL | re.IGNORECASE)
+        action_match = re.search(r"Action:\s*(\w+)", text, re.IGNORECASE)
+        
+        thought = thought_match.group(1).strip() if thought_match else ""
+        action = action_match.group(1).strip().lower() if action_match else ""
+
+        action_input = ""
+        code_match = re.search(r"<CODE>(.*?)</CODE>", text, re.DOTALL)
+        if code_match:
+            action_input = code_match.group(1).strip()
+        else:
+            input_match = re.search(r"Action Input:\s*(.*)", text, re.DOTALL | re.IGNORECASE)
+            if input_match:
+                action_input = input_match.group(1).strip()
+
+        return action, action_input, thought
