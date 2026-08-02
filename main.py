@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 from config.system_prompts import REACT_AGENT_SYSTEM_PROMPT
 from core.agent import BlenderAgent
 from tools import ToolDispatcher
+from tools.blender_launcher import ensure_blender_running
 
 def load_configuration(config_path="config/settings.yaml"):
     load_dotenv()
@@ -56,6 +57,10 @@ def main():
     config = load_configuration()
     print(f"Provider: {config['llm']['provider']} | Model: {config['llm']['model']}")
     print(f"Bridge Target: {config['bridge']['host']}:{config['bridge']['port']}")
+
+    # Auto-ensure Blender background process/bridge server is running
+    ensure_blender_running(config)
+
     print("Type 'quit' or 'exit' to exit.\n")
 
     tool_dispatcher = ToolDispatcher(config)

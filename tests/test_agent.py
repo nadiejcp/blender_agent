@@ -14,6 +14,7 @@ from core.memory import AgentMemory
 from core.agent import BlenderAgent
 from tools import ToolDispatcher
 from tools.code_executor import CodeExecutor
+from tools.vision import VisionTool
 from tests.mock_blender import MockBlenderServer
 
 class TestBlenderAgent(unittest.TestCase):
@@ -68,6 +69,9 @@ Action Input: {}
 
             exec_res = dispatcher.dispatch("execute_code", "<CODE>def build(bpy): pass</CODE>")
             self.assertTrue("successfully" in exec_res or "Execution" in exec_res)
+
+            vis_res = dispatcher.dispatch("capture_vision", "test_render.png")
+            self.assertTrue("Mock" in vis_res or "captured" in vis_res)
         finally:
             server.stop()
 

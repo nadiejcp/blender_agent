@@ -1,8 +1,0 @@
-User prompt: Create a cube with rounded corners
-Code:
-def build(bpy):
-    bpy.ops.mesh.primitive_cube_add(size=2, location=(0, 0, 1))
-    cube = bpy.context.object
-    bpy.ops.object.modifier_add(type='SUBSURF')
-    modifier = cube.modifiers['Subdivision']
-    modifier.levels = 2
