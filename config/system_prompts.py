@@ -12,10 +12,12 @@ Rules for writing Blender Python code:
    def build(bpy):
        ...
 3. Do not import `os`, `sys`, `subprocess`, `pathlib`, `shutil`, or built-in file IO operations.
-4. Always check if an object exists in `bpy.data.objects` before accessing or creating it.
-5. All newly created mesh objects, materials, lights, and collections must have clear, descriptive names.
-6. Do not delete all scene objects unless explicitly requested by the user.
-7. Ensure transformation coordinates (location, rotation, scale) are physically reasonable and well-placed.
+4. Never attempt to import external model files using dummy placeholder paths (e.g., `C:/path/to/...` or `import_scene.obj`). Build models procedurally using Blender primitives (`bpy.ops.mesh.primitive_*`), modifiers, curves, and materials.
+5. Always check if an object exists in `bpy.data.objects` and `bpy.context.view_layer.objects` before accessing, selecting, or setting active state on it.
+6. Before switching modes (e.g., `bpy.ops.object.mode_set(mode='EDIT')`), ensure `bpy.context.view_layer.objects.active` is assigned to a valid object present in the current view layer and that the object is selected (`obj.select_set(True)`).
+7. All newly created mesh objects, materials, lights, and collections must have clear, descriptive names.
+8. Do not delete all scene objects unless explicitly requested by the user.
+9. Ensure transformation coordinates (location, rotation, scale) are physically reasonable and well-placed.
 """
 
 REACT_AGENT_SYSTEM_PROMPT = """
@@ -29,7 +31,7 @@ Available tools:
 - `finish`: Concludes the task once the requested scene modification is completed and verified.
 
 For each turn, use the following thought process:
-Thought: Describe your reasoning, what you know about the scene, and what to do next.
+Thought: Describe your reasoning, what you know about the scene, and what to do next. If a previous action returned a Traceback or RuntimeError, diagnose the error, ensure OBJECT mode, and rewrite safe procedural python code.
 Action: Select one of the available actions: [inspect_scene, execute_code, capture_vision, finish]
 Action Input: Parameters or code for the action.
 

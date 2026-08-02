@@ -1,11 +1,12 @@
 """
-Main ReAct Agent Loop Engine for Blender AI Agent.
+Main ReAct Agent Loop Engine for Blender AI Agent with persistent file logging.
 """
 
 import re
 from typing import Dict, Any, Optional
 from core.llm import LLMProvider, get_llm_provider
 from core.memory import AgentMemory
+from core.logger import AgentLogger
 from config.system_prompts import REACT_AGENT_SYSTEM_PROMPT, BLENDER_SYSTEM_PROMPT
 
 class BlenderAgent:
@@ -24,8 +25,12 @@ class BlenderAgent:
         self.memory.set_system_prompt(full_system_prompt)
 
     def run(self, user_prompt: str) -> str:
-        """Run the ReAct agent loop to fulfill user prompt."""
+        """Run the ReAct agent loop to fulfill user prompt and log all steps."""
+        logger = AgentLogger()
+        logger.log_session_start(user_prompt)
+
         self.memory.add_user_message(user_prompt)
+        final_result = "Agent reached maximum iteration limit."
         
         for iteration in range(1, self.max_iterations + 1):
             messages = self.memory.get_messages()
@@ -40,7 +45,10 @@ class BlenderAgent:
                 print(f"[Action]: {action}")
 
             if action == "finish" or not action:
-                return response_text
+                final_result = response_text
+                logger.log_iteration(iteration, thought, action or "finish", action_input, "Task completed.")
+                logger.log_session_end(final_result)
+                return final_result
 
             if self.tool_dispatcher:
                 observation = self.tool_dispatcher.dispatch(action, action_input)
@@ -48,9 +56,12 @@ class BlenderAgent:
                 observation = f"No tool dispatcher connected. Simulated execution of {action}."
 
             print(f"[Observation]: {observation[:300]}..." if len(observation) > 300 else f"[Observation]: {observation}")
+            logger.log_iteration(iteration, thought, action, action_input, observation)
+
             self.memory.add_observation(observation)
 
-        return "Agent reached maximum iteration limit."
+        logger.log_session_end(final_result)
+        return final_result
 
     def parse_react_output(self, text: str):
         """Parse Thought, Action, and Action Input from LLM output."""

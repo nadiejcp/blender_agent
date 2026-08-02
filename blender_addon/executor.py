@@ -26,6 +26,10 @@ def execute_payload(payload):
         sys.stdout = stdout_capture
 
         try:
+            # Ensure Blender is in OBJECT mode before executing code
+            if bpy.context.object and bpy.context.object.mode != 'OBJECT':
+                bpy.ops.object.mode_set(mode='OBJECT')
+
             # Prepare execution global scope with bpy
             exec_globals = {"bpy": bpy}
             exec(code, exec_globals)
@@ -33,11 +37,22 @@ def execute_payload(payload):
             if "build" in exec_globals and callable(exec_globals["build"]):
                 exec_globals["build"](bpy)
 
+            # Return to OBJECT mode after execution
+            if bpy.context.object and bpy.context.object.mode != 'OBJECT':
+                bpy.ops.object.mode_set(mode='OBJECT')
+
             sys.stdout = old_stdout
             captured = stdout_capture.getvalue()
             return f"Code executed successfully.\nOutput: {captured}"
 
         except Exception as e:
+            # Always revert to OBJECT mode on error so scene remains interactable
+            try:
+                if bpy.context.object and bpy.context.object.mode != 'OBJECT':
+                    bpy.ops.object.mode_set(mode='OBJECT')
+            except Exception:
+                pass
+
             sys.stdout = old_stdout
             err_msg = traceback.format_exc()
             return f"Execution Error: {str(e)}\nTraceback:\n{err_msg}"
