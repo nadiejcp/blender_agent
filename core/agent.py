@@ -32,6 +32,7 @@ class BlenderAgent:
 
         self.memory.add_user_message(user_prompt)
         final_result = "Agent reached maximum iteration limit."
+        last_action_input = None
         
         for iteration in range(1, self.max_iterations + 1):
             messages = self.memory.get_messages()
@@ -55,6 +56,15 @@ class BlenderAgent:
                 observation = self.tool_dispatcher.dispatch(action, action_input)
             else:
                 observation = f"No tool dispatcher connected. Simulated execution of {action}."
+
+            if action == "execute_code" and action_input and action_input == last_action_input and "Error" in observation:
+                observation += (
+                    "\n[SYSTEM NOTICE]: You repeated the exact same failing code payload as the previous iteration. "
+                    "Notice: If your script switches to EDIT mode (bpy.ops.object.mode_set(mode='EDIT')), any subsequent calls to "
+                    "object-level operators (bpy.ops.object.*) will raise 'poll() failed, context is incorrect'. "
+                    "You must switch back to OBJECT mode (bpy.ops.object.mode_set(mode='OBJECT')) BEFORE executing object operators!"
+                )
+            last_action_input = action_input
 
             print(f"[Observation]: {observation[:300]}..." if len(observation) > 300 else f"[Observation]: {observation}")
             logger.log_iteration(iteration, thought, action, action_input, observation)
