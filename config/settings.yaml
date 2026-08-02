@@ -15,6 +15,7 @@ llm:
   temperature: 0.2
   base_url: "http://localhost:11434/v1"
   api_key: "not_needed"
+  timeout: 180
 
 agent:
   max_iterations: 10

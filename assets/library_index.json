@@ -1,0 +1,23 @@
+[
+  {
+    "id": "human_head_base",
+    "tags": ["head", "human head", "face", "base mesh", "head base"],
+    "file_path": "assets/human_head.blend",
+    "object_name": "Human_Head_Mesh",
+    "description": "Base organic human head mesh"
+  },
+  {
+    "id": "stylized_head_base",
+    "tags": ["stylized head", "character head", "anime head"],
+    "file_path": "assets/stylized_head.blend",
+    "object_name": "Stylized_Head_Mesh",
+    "description": "Stylized character head base mesh"
+  },
+  {
+    "id": "realistic_eye_mesh",
+    "tags": ["eye", "eyeball", "realistic eye"],
+    "file_path": "assets/eye.blend",
+    "object_name": "Eye_Sphere",
+    "description": "Textured eyeball mesh"
+  }
+]

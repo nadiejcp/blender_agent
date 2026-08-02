@@ -38,9 +38,10 @@ class OpenAIProvider(LLMProvider):
 
 
 class OllamaProvider(LLMProvider):
-    def __init__(self, model: str = "qwen2.5-coder", base_url: str = "http://localhost:11434"):
+    def __init__(self, model: str = "qwen2.5-coder", base_url: str = "http://localhost:11434", timeout: int = 60):
         self.model = model
         self.base_url = base_url.rstrip("/")
+        self.timeout = timeout
 
     def chat(self, messages: List[Dict[str, str]], temperature: float = 0.2) -> str:
         # Check if using OpenAI-compatible endpoint or native Ollama API
@@ -52,7 +53,7 @@ class OllamaProvider(LLMProvider):
             "stream": False
         }
         try:
-            resp = requests.post(url, json=payload, timeout=60)
+            resp = requests.post(url, json=payload, timeout=self.timeout)
             if resp.status_code == 200:
                 data = resp.json()
                 return data.get("message", {}).get("content", "")
@@ -66,7 +67,7 @@ class OllamaProvider(LLMProvider):
             "messages": messages,
             "temperature": temperature
         }
-        resp = requests.post(url_v1, json=payload_v1, timeout=60)
+        resp = requests.post(url_v1, json=payload_v1, timeout=self.timeout)
         resp.raise_for_status()
         return resp.json()["choices"][0]["message"]["content"]
 
@@ -110,10 +111,11 @@ def get_llm_provider(config: Dict[str, Any]) -> LLMProvider:
     model = config.get("model", "qwen2.5-coder")
     base_url = config.get("base_url")
     api_key = config.get("api_key")
+    timeout = config.get("timeout", 60)
 
     if provider_type == "openai":
         return OpenAIProvider(api_key=api_key, base_url=base_url, model=model)
     elif provider_type == "anthropic":
         return AnthropicProvider(api_key=api_key, model=model)
     else:
-        return OllamaProvider(model=model, base_url=base_url or "http://localhost:11434")
+        return OllamaProvider(model=model, base_url=base_url or "http://localhost:11434", timeout=timeout)

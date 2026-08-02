@@ -1,0 +1,80 @@
+"""
+Multi-Phase Blender 3D Agent Orchestrator (3D RAG Workflow)
+Integrates Structural Component Decomposition, Asset Retrieval, and BPY Scene Assembly.
+"""
+
+import os
+import json
+from typing import Dict, Any, Optional
+from core.llm import LLMProvider, get_llm_provider
+from core.logger import AgentLogger
+from decomposer import ComponentDecomposer, ComponentPlan
+from asset_retriever import AssetRetrieverRouter, LocalLibraryRetriever, ExternalApiRetriever
+from bpy_generator import BPYGenerator
+from tools import ToolDispatcher
+
+class MultiPhaseBlenderAgent:
+    def __init__(self, config: Dict[str, Any], tool_dispatcher: Optional[ToolDispatcher] = None):
+        self.config = config
+        llm_config = config.get("llm", {})
+        self.llm: LLMProvider = get_llm_provider(llm_config)
+        
+        # Initialize Pipeline Components
+        self.decomposer = ComponentDecomposer(self.llm)
+        self.asset_router = AssetRetrieverRouter()
+        default_blend = config.get("bridge", {}).get("default_blend_file", "character.blend")
+        self.generator = BPYGenerator(default_blend_file=default_blend)
+        self.tool_dispatcher = tool_dispatcher or ToolDispatcher(config)
+        self.logger = AgentLogger()
+
+    def run_pipeline(self, user_prompt: str) -> Dict[str, Any]:
+        """Execute Phase 1 (Decomposition), Phase 2 (Asset Retrieval), Phase 3 (BPY Generation), and Execution."""
+        print("=" * 60)
+        print(f"Executing Multi-Phase 3D Agent Pipeline for prompt:\n'{user_prompt}'")
+        print("=" * 60)
+
+        self.logger.log_session_start(user_prompt)
+
+        # --- Phase 1: Structural Component Decomposition ---
+        print("\n[Phase 1] Decomposing prompt into structured ComponentPlan...")
+        initial_plan: ComponentPlan = self.decomposer.decompose(user_prompt)
+        print(f"[Phase 1 Complete] Decomposed object into root '{initial_plan.root_object}' with {len(initial_plan.components)} components:")
+        for c in initial_plan.components:
+            print(f"  - Component: {c.name} | Type: {c.type} | Shape/Query: {c.suggested_query or c.primitive_type}")
+
+        # --- Phase 2: Asset Retrieval Router & Fallback ---
+        print("\n[Phase 2] Routing components to Asset Retriever / Primitive Fallbacks...")
+        resolved_plan: ComponentPlan = self.asset_router.resolve_plan(initial_plan)
+        print("[Phase 2 Complete] Resolved ComponentPlan ready for assembly.")
+
+        # --- Phase 3: BPY Scene Assembly Script Generation ---
+        print("\n[Phase 3] Generating standardized Blender Python (bpy) assembly code...")
+        bpy_script = self.generator.generate_code(resolved_plan)
+        print(f"[Phase 3 Complete] Generated {len(bpy_script.splitlines())} lines of python code.")
+
+        # --- Execution Phase: Dispatching to Blender ---
+        print("\n[Execution Phase] Sending Python code to Blender bridge/executor...")
+        execution_result = self.tool_dispatcher.dispatch("execute_code", bpy_script)
+        print("\n[Blender Execution Result]:")
+        print(execution_result)
+
+        # Log Session End
+        self.logger.log_session_end(execution_result)
+
+        return {
+            "status": "success" if "Error" not in execution_result else "error",
+            "component_plan": resolved_plan.model_dump(),
+            "generated_script": bpy_script,
+            "execution_result": execution_result
+        }
+
+if __name__ == "__main__":
+    from main import load_configuration
+    from tools.blender_launcher import ensure_blender_running
+
+    cfg = load_configuration()
+    ensure_blender_running(cfg)
+
+    agent = MultiPhaseBlenderAgent(cfg)
+    prompt = "Create a stylized human head with eyes and ears"
+    res = agent.run_pipeline(prompt)

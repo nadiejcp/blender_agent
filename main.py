@@ -7,6 +7,7 @@ import yaml
 from dotenv import load_dotenv
 from config.system_prompts import REACT_AGENT_SYSTEM_PROMPT
 from core.agent import BlenderAgent
+from main_agent import MultiPhaseBlenderAgent
 from tools import ToolDispatcher
 from tools.blender_launcher import ensure_blender_running
 
@@ -51,7 +52,7 @@ def load_configuration(config_path="config/settings.yaml"):
 
 def main():
     print("=" * 60)
-    print("           BLENDER AI AGENT - ReAct Architecture")
+    print("      BLENDER AI AGENT - 3D RAG & Multi-Phase Pipeline")
     print("=" * 60)
 
     config = load_configuration()
@@ -64,7 +65,7 @@ def main():
     print("Type 'quit' or 'exit' to exit.\n")
 
     tool_dispatcher = ToolDispatcher(config)
-    agent = BlenderAgent(config, tool_dispatcher=tool_dispatcher)
+    multiphase_agent = MultiPhaseBlenderAgent(config, tool_dispatcher=tool_dispatcher)
 
     while True:
         try:
@@ -75,9 +76,8 @@ def main():
                 print("Exiting Blender AI Agent. Goodbye!")
                 break
 
-            result = agent.run(user_prompt)
-            print("\n[Agent Final Result]:")
-            print(result)
+            result = multiphase_agent.run_pipeline(user_prompt)
+            print("\n[Agent Execution Finished]")
 
         except KeyboardInterrupt:
             print("\nSession interrupted. Exiting...")
