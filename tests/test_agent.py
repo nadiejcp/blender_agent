@@ -13,7 +13,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from core.memory import AgentMemory
 from core.agent import BlenderAgent
 from tools import ToolDispatcher
-from tools.code_executor import CodeExecutor
+from tools.code_executor import CodeExecutor, sanitize_code_payload
 from tools.vision import VisionTool
 from tests.mock_blender import MockBlenderServer
 
@@ -31,7 +31,7 @@ class TestBlenderAgent(unittest.TestCase):
         self.assertEqual(messages[0]["content"], "System prompt")
         self.assertLessEqual(len(messages), 4)
 
-    def test_code_executor_safety(self):
+    def test_code_executor_safety_and_sanitization(self):
         cfg = {"bridge": {"host": "127.0.0.1", "port": 9876}}
         executor = CodeExecutor(cfg)
         
@@ -43,6 +43,21 @@ class TestBlenderAgent(unittest.TestCase):
         safe_code = "def build(bpy):\n    bpy.ops.mesh.primitive_cube_add()"
         val_err = executor.validate_code(safe_code)
         self.assertIsNone(val_err)
+
+        # Test code payload sanitization with markdown blocks & trailing prose
+        raw_llm_code = """
+Action Input:
+```python
+def build(bpy):
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=1)
+
+This script should create a basic editable 3D human head with a subdivided sphere...
+```
+"""
+        clean_code = sanitize_code_payload(raw_llm_code)
+        self.assertNotIn("3D human head", clean_code)
+        self.assertNotIn("```", clean_code)
+        self.assertTrue(clean_code.startswith("def build(bpy):"))
 
     def test_react_parsing(self):
         agent = BlenderAgent({"llm": {"provider": "ollama"}})

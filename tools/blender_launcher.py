@@ -20,6 +20,31 @@ def is_bridge_alive(host: str = "127.0.0.1", port: int = 9876, timeout: float = 
     except (ConnectionRefusedError, socket.timeout, OSError):
         return False
 
+def ensure_blend_file_exists(blend_filepath: str, blender_exe: str = "blender") -> str:
+    """Check if target blend file exists, create empty blend file if missing."""
+    if not blend_filepath:
+        return ""
+    abs_path = os.path.abspath(blend_filepath)
+    if not os.path.exists(abs_path):
+        print(f"[Launcher] Target blend file '{blend_filepath}' not found. Creating initial file at {abs_path}...")
+        escaped_path = abs_path.replace("\\", "\\\\")
+        cmd = [
+            blender_exe,
+            "--background",
+            "--python-expr",
+            f"import bpy; bpy.ops.wm.save_as_mainfile(filepath=r'{escaped_path}')"
+        ]
+        try:
+            creationflags = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
+            res = subprocess.run(cmd, capture_output=True, text=True, timeout=30, creationflags=creationflags)
+            if os.path.exists(abs_path):
+                print(f"[Launcher] Successfully created initial blend file: '{abs_path}'.")
+            else:
+                print(f"[Launcher] Failed to create blend file. Output: {res.stdout[-200:]}")
+        except Exception as e:
+            print(f"[Launcher] Exception while creating blend file: {e}")
+    return abs_path
+
 def ensure_blender_running(config: Dict[str, Any]) -> bool:
     global _blender_process
     bridge_cfg = config.get("bridge", {})
@@ -27,6 +52,9 @@ def ensure_blender_running(config: Dict[str, Any]) -> bool:
     port = bridge_cfg.get("port", 9876)
     blender_exe = bridge_cfg.get("blender_executable", "blender")
     default_blend = bridge_cfg.get("default_blend_file", "character.blend")
+
+    # Always ensure character.blend exists on disk before launching
+    blend_path = ensure_blend_file_exists(default_blend, blender_exe)
 
     if is_bridge_alive(host, port):
         return True
@@ -36,7 +64,6 @@ def ensure_blender_running(config: Dict[str, Any]) -> bool:
     os.makedirs("scripts", exist_ok=True)
     bridge_script = os.path.abspath(os.path.join("scripts", "start_bridge.py"))
     root_dir = os.path.abspath(".")
-    blend_path = os.path.abspath(default_blend) if default_blend else ""
     blend_path_escaped = blend_path.replace("\\", "\\\\")
 
     script_content = f"""import sys

@@ -41,6 +41,13 @@ def execute_payload(payload):
             if bpy.context.object and bpy.context.object.mode != 'OBJECT':
                 bpy.ops.object.mode_set(mode='OBJECT')
 
+            # Auto-save changes to active blend file (character.blend)
+            try:
+                if bpy.data.filepath:
+                    bpy.ops.wm.save_mainfile()
+            except Exception as save_err:
+                print(f"Auto-save mainfile warning: {save_err}")
+
             sys.stdout = old_stdout
             captured = stdout_capture.getvalue()
             return f"Code executed successfully.\nOutput: {captured}"

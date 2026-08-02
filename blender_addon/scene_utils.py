@@ -30,12 +30,47 @@ def get_scene_summary():
     return json.dumps(summary, indent=2)
 
 def render_viewport_snapshot(filepath="viewport_render.png"):
-    """Render viewport snapshot using OpenGL."""
+    """Render viewport snapshot using OpenGL in GUI mode or fallback to camera render."""
     try:
         scene = bpy.context.scene
         original_filepath = scene.render.filepath
         scene.render.filepath = filepath
-        bpy.ops.render.opengl(write_still=True)
+
+        rendered = False
+
+        # If in GUI mode, try fast OpenGL viewport render first
+        if not bpy.app.background:
+            try:
+                override_area = None
+                if hasattr(bpy.context, "window_manager") and bpy.context.window_manager:
+                    for window in bpy.context.window_manager.windows:
+                        for area in window.screen.areas:
+                            if area.type == 'VIEW_3D':
+                                override_area = area
+                                break
+
+                if override_area:
+                    override_ctx = {'window': bpy.context.window, 'area': override_area, 'scene': scene}
+                    bpy.ops.render.opengl(override_ctx, write_still=True)
+                else:
+                    bpy.ops.render.opengl(write_still=True)
+                rendered = True
+            except Exception as opengl_err:
+                print(f"[SceneUtils] OpenGL viewport render unavailable ({opengl_err}). Falling back to camera render...")
+
+        # Fallback to standard camera render if OpenGL was unavailable or failed
+        if not rendered:
+            if not scene.camera:
+                for obj in scene.objects:
+                    if obj.type == 'CAMERA':
+                        scene.camera = obj
+                        break
+            if not scene.camera:
+                bpy.ops.object.camera_add(location=(7, -7, 5), rotation=(1.1, 0, 0.78))
+                scene.camera = bpy.context.object
+
+            bpy.ops.render.render(write_still=True)
+
         scene.render.filepath = original_filepath
         return f"Viewport image saved to {filepath}"
     except Exception as e:

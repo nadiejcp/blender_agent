@@ -8,6 +8,7 @@ from core.llm import LLMProvider, get_llm_provider
 from core.memory import AgentMemory
 from core.logger import AgentLogger
 from config.system_prompts import REACT_AGENT_SYSTEM_PROMPT, BLENDER_SYSTEM_PROMPT
+from tools.code_executor import sanitize_code_payload
 
 class BlenderAgent:
     def __init__(self, config: Dict[str, Any], tool_dispatcher=None):
@@ -76,8 +77,15 @@ class BlenderAgent:
         if code_match:
             action_input = code_match.group(1).strip()
         else:
-            input_match = re.search(r"Action Input:\s*(.*)", text, re.DOTALL | re.IGNORECASE)
-            if input_match:
-                action_input = input_match.group(1).strip()
+            md_match = re.search(r"```(?:python)?\s*(.*?)\s*```", text, re.DOTALL)
+            if md_match:
+                action_input = md_match.group(1).strip()
+            else:
+                input_match = re.search(r"Action Input:\s*(.*)", text, re.DOTALL | re.IGNORECASE)
+                if input_match:
+                    action_input = input_match.group(1).strip()
+
+        if action in ["execute_code", "generate_script"] and action_input:
+            action_input = sanitize_code_payload(action_input)
 
         return action, action_input, thought
