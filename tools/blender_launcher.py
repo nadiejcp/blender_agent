@@ -57,6 +57,17 @@ def ensure_blender_running(config: Dict[str, Any]) -> bool:
     blend_path = ensure_blend_file_exists(default_blend, blender_exe)
 
     if is_bridge_alive(host, port):
+        if blend_path and os.path.exists(blend_path):
+            try:
+                import json
+                payload = json.dumps({"action": "open_file", "filepath": blend_path})
+                with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                    s.settimeout(3.0)
+                    s.connect((host, port))
+                    s.sendall(payload.encode("utf-8"))
+                    s.recv(65536)
+            except Exception:
+                pass
         return True
 
     print(f"[Launcher] Blender bridge socket ({host}:{port}) not detected. Auto-launching Blender in background...")

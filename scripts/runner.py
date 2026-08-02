@@ -1,4 +1,5 @@
 import bpy
+import os
 
 # === GENERATED CODE START ===
 def build(bpy):
@@ -23,7 +24,11 @@ def build(bpy):
 def main():
     if 'build' in globals():
         build(bpy)
-    bpy.ops.wm.save_mainfile()
+    try:
+        target_path = bpy.data.filepath if bpy.data.filepath else os.path.abspath("character.blend")
+        bpy.ops.wm.save_as_mainfile(filepath=target_path)
+    except Exception as e:
+        print(f"Auto-save error: {e}")
 
 if __name__ == '__main__':
     main()

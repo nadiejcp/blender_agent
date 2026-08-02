@@ -77,7 +77,7 @@ class CodeExecutor:
         if safety_error:
             return safety_error
 
-        payload = json.dumps({"action": "execute_code", "code": code})
+        payload = json.dumps({"action": "execute_code", "code": code, "default_blend": self.default_blend})
 
         # Try socket bridge
         try:
@@ -98,8 +98,10 @@ class CodeExecutor:
         runner_path = os.path.join("scripts", "runner.py")
         blend_path = ensure_blend_file_exists(self.default_blend, self.blender_exe)
         
+        default_blend_escaped = os.path.abspath(self.default_blend).replace("\\", "\\\\")
         # Format code into runner.py
         runner_template = f"""import bpy
+import os
 
 # === GENERATED CODE START ===
 {code}
@@ -109,9 +111,10 @@ def main():
     if 'build' in globals():
         build(bpy)
     try:
-        bpy.ops.wm.save_mainfile()
-    except Exception:
-        pass
+        target_path = bpy.data.filepath if bpy.data.filepath else r"{default_blend_escaped}"
+        bpy.ops.wm.save_as_mainfile(filepath=target_path)
+    except Exception as e:
+        print(f"Auto-save error: {{e}}")
 
 if __name__ == '__main__':
     main()
