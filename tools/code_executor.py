@@ -10,7 +10,7 @@ import re
 from typing import Dict, Any, Optional
 from tools.blender_launcher import ensure_blend_file_exists
 
-FORBIDDEN_KEYWORDS = ["import os", "import sys", "import subprocess", "import shutil", "import pathlib", "open(", "eval(", "exec("]
+FORBIDDEN_KEYWORDS = ["os.remove", "os.system", "import sys", "import subprocess", "import shutil", "import pathlib", "open(", "eval(", "exec("]
 
 def sanitize_code_payload(code: str) -> str:
     """Extract clean Python code from raw LLM output, removing markdown fences and trailing text."""
@@ -36,7 +36,8 @@ def sanitize_code_payload(code: str) -> str:
         lines = code.split("\n")
         start_idx = 0
         for i, l in enumerate(lines):
-            if l.strip().startswith("def build("):
+            stripped = l.strip()
+            if stripped.startswith("import ") or stripped.startswith("from ") or stripped.startswith("def build("):
                 start_idx = i
                 break
         

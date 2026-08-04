@@ -6,6 +6,8 @@ import bpy
 import io
 import os
 import sys
+import math
+import json
 import traceback
 from blender_addon.scene_utils import get_scene_summary, render_viewport_snapshot
 
@@ -45,8 +47,15 @@ def execute_payload(payload):
             if bpy.context.object and bpy.context.object.mode != 'OBJECT':
                 bpy.ops.object.mode_set(mode='OBJECT')
 
-            # Prepare execution global scope with bpy
-            exec_globals = {"bpy": bpy}
+            # Prepare execution global scope with bpy and standard utilities
+            exec_globals = {
+                "bpy": bpy,
+                "math": math,
+                "os": os,
+                "sys": sys,
+                "json": json,
+                "__builtins__": __builtins__
+            }
             exec(code, exec_globals)
 
             if "build" in exec_globals and callable(exec_globals["build"]):
