@@ -6,8 +6,7 @@ import os
 import yaml
 from dotenv import load_dotenv
 from config.system_prompts import REACT_AGENT_SYSTEM_PROMPT
-from core.agent import BlenderAgent
-from main_agent import MultiPhaseBlenderAgent
+from core.agent import MultiPhaseBlenderAgent
 from tools import ToolDispatcher
 from tools.blender_launcher import ensure_blender_running
 

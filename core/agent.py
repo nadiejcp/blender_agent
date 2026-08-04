@@ -1,101 +1,90 @@
 """
-Main ReAct Agent Loop Engine for Blender AI Agent with persistent file logging.
+Multi-Phase Blender 3D Agent Orchestrator (3D RAG Workflow)
+Integrates Structural Component Decomposition, Asset Retrieval, and BPY Scene Assembly.
 """
 
-import re
+import os
+import json
 from typing import Dict, Any, Optional
 from core.llm import LLMProvider, get_llm_provider
-from core.memory import AgentMemory
 from core.logger import AgentLogger
-from config.system_prompts import REACT_AGENT_SYSTEM_PROMPT, BLENDER_SYSTEM_PROMPT
-from tools.code_executor import sanitize_code_payload
+from core.decomposer import ComponentDecomposer, ComponentPlan
+from core.asset_retriever import AssetRetrieverRouter, LocalLibraryRetriever, ExternalApiRetriever
+from core.bpy_generator import BPYGenerator
+from tools import ToolDispatcher
 
-class BlenderAgent:
-    def __init__(self, config: Dict[str, Any], tool_dispatcher=None):
+class MultiPhaseBlenderAgent:
+    def __init__(self, config: Dict[str, Any], tool_dispatcher: Optional[ToolDispatcher] = None):
         self.config = config
         llm_config = config.get("llm", {})
         self.llm: LLMProvider = get_llm_provider(llm_config)
-        agent_config = config.get("agent", {})
-        self.max_iterations = agent_config.get("max_iterations", 10)
-        self.retry_limit = agent_config.get("retry_limit", 3)
-        self.memory = AgentMemory(max_entries=agent_config.get("memory_limit", 20))
-        self.tool_dispatcher = tool_dispatcher
         
-        # Initialize memory with combined system prompt
-        full_system_prompt = f"{REACT_AGENT_SYSTEM_PROMPT}\n\n{BLENDER_SYSTEM_PROMPT}"
-        self.memory.set_system_prompt(full_system_prompt)
+        # Initialize Pipeline Components
+        self.decomposer = ComponentDecomposer(self.llm)
+        self.asset_router = AssetRetrieverRouter()
+        default_blend = config.get("bridge", {}).get("default_blend_file", "character.blend")
+        self.generator = BPYGenerator(default_blend_file=default_blend)
+        self.tool_dispatcher = tool_dispatcher or ToolDispatcher(config)
+        self.logger = AgentLogger()
 
-    def run(self, user_prompt: str) -> str:
-        """Run the ReAct agent loop to fulfill user prompt and log all steps."""
-        logger = AgentLogger()
-        logger.log_session_start(user_prompt)
+    def run_pipeline(self, user_prompt: str) -> Dict[str, Any]:
+        """Execute Phase 1 (Decomposition), Phase 2 (Asset Retrieval), Phase 3 (BPY Generation), and Execution."""
+        print("=" * 60)
+        print(f"Executing Multi-Phase 3D Agent Pipeline for prompt:\n'{user_prompt}'")
+        print("=" * 60)
 
-        self.memory.add_user_message(user_prompt)
-        final_result = "Agent reached maximum iteration limit."
-        last_action_input = None
+        self.logger.log_session_start(user_prompt)
+
+        # --- Phase 1: Structural Component Decomposition ---
+        print("\n[Phase 1] Decomposing prompt into structured ComponentPlan...")
+        initial_plan: ComponentPlan = self.decomposer.decompose(user_prompt)
+        print(f"[Phase 1 Complete] Decomposed object into root '{initial_plan.root_object}' with {len(initial_plan.components)} components:")
+        for c in initial_plan.components:
+            print(f"  - Component: {c.name} | Type: {c.type} | Shape/Query: {c.suggested_query or c.primitive_type}")
+
+        # --- Phase 2: Asset Retrieval Router & Fallback ---
+        print("\n[Phase 2] Routing components to Asset Retriever / Primitive Fallbacks...")
+        resolved_plan: ComponentPlan = self.asset_router.resolve_plan(initial_plan)
+        print("[Phase 2 Complete] Resolved ComponentPlan ready for assembly.")
+
+        # --- Phase 3: BPY Scene Assembly Script Generation ---
+        print("\n[Phase 3] Generating standardized Blender Python (bpy) assembly code...")
+        bpy_script = self.generator.generate_code(resolved_plan)
+        print(f"[Phase 3 Complete] Generated {len(bpy_script.splitlines())} lines of python code.")
+
+        # --- Execution Phase: Dispatching to Blender ---
+        print("\n[Execution Phase] Sending Python code to Blender bridge/executor...")
+        execution_result = self.tool_dispatcher.dispatch("execute_code", bpy_script)
+        print("\n[Blender Execution Result]:")
+        print(execution_result)
+
+        # Log Session End
+        self.logger.log_session_end(execution_result)
+
+        return {
+            "status": "success" if "Error" not in execution_result else "error",
+            "component_plan": resolved_plan.model_dump(),
+            "generated_script": bpy_script,
+            "execution_result": execution_result
+        }
+
+    def parse_react_output(self, llm_output: str):
+        """Helper for ReAct string output parsing."""
+        import re
+        action = None
+        action_input = "{}"
+        thought = ""
         
-        for iteration in range(1, self.max_iterations + 1):
-            messages = self.memory.get_messages()
-            response_text = self.llm.chat(messages, temperature=self.config.get("llm", {}).get("temperature", 0.2))
-            self.memory.add_assistant_message(response_text)
-
-            action, action_input, thought = self.parse_react_output(response_text)
-            print(f"\n--- Iteration {iteration} ---")
-            if thought:
-                print(f"[Thought]: {thought}")
-            if action:
-                print(f"[Action]: {action}")
-
-            if action == "finish" or not action:
-                final_result = response_text
-                logger.log_iteration(iteration, thought, action or "finish", action_input, "Task completed.")
-                logger.log_session_end(final_result)
-                return final_result
-
-            if self.tool_dispatcher:
-                observation = self.tool_dispatcher.dispatch(action, action_input)
-            else:
-                observation = f"No tool dispatcher connected. Simulated execution of {action}."
-
-            if action == "execute_code" and action_input and action_input == last_action_input and "Error" in observation:
-                observation += (
-                    "\n[SYSTEM NOTICE]: You repeated the exact same failing code payload as the previous iteration. "
-                    "Notice: If your script switches to EDIT mode (bpy.ops.object.mode_set(mode='EDIT')), any subsequent calls to "
-                    "object-level operators (bpy.ops.object.*) will raise 'poll() failed, context is incorrect'. "
-                    "You must switch back to OBJECT mode (bpy.ops.object.mode_set(mode='OBJECT')) BEFORE executing object operators!"
-                )
-            last_action_input = action_input
-
-            print(f"[Observation]: {observation[:300]}..." if len(observation) > 300 else f"[Observation]: {observation}")
-            logger.log_iteration(iteration, thought, action, action_input, observation)
-
-            self.memory.add_observation(observation)
-
-        logger.log_session_end(final_result)
-        return final_result
-
-    def parse_react_output(self, text: str):
-        """Parse Thought, Action, and Action Input from LLM output."""
-        thought_match = re.search(r"Thought:\s*(.*?)(?=Action:|$)", text, re.DOTALL | re.IGNORECASE)
-        action_match = re.search(r"Action:\s*(\w+)", text, re.IGNORECASE)
-        
-        thought = thought_match.group(1).strip() if thought_match else ""
-        action = action_match.group(1).strip().lower() if action_match else ""
-
-        action_input = ""
-        code_match = re.search(r"<CODE>(.*?)</CODE>", text, re.DOTALL)
-        if code_match:
-            action_input = code_match.group(1).strip()
-        else:
-            md_match = re.search(r"```(?:python)?\s*(.*?)\s*```", text, re.DOTALL)
-            if md_match:
-                action_input = md_match.group(1).strip()
-            else:
-                input_match = re.search(r"Action Input:\s*(.*)", text, re.DOTALL | re.IGNORECASE)
-                if input_match:
-                    action_input = input_match.group(1).strip()
-
-        if action in ["execute_code", "generate_script"] and action_input:
-            action_input = sanitize_code_payload(action_input)
+        for line in llm_output.splitlines():
+            line_str = line.strip()
+            if line_str.startswith("Thought:"):
+                thought = line_str.replace("Thought:", "").strip()
+            elif line_str.startswith("Action:"):
+                action = line_str.replace("Action:", "").strip()
+            elif line_str.startswith("Action Input:"):
+                action_input = line_str.replace("Action Input:", "").strip()
 
         return action, action_input, thought
+
+BlenderAgent = MultiPhaseBlenderAgent
+

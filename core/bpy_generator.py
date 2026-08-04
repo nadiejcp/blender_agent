@@ -6,7 +6,7 @@ Converts a resolved ComponentPlan into standardized, executable Blender Python c
 import json
 import math
 from typing import Dict, Any, List
-from decomposer import ComponentPlan, Component, Modifier
+from core.decomposer import ComponentPlan, Component, Modifier
 
 class BPYGenerator:
     def __init__(self, default_blend_file: str = "character.blend"):

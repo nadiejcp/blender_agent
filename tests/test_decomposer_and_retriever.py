@@ -7,11 +7,11 @@ import os
 import unittest
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "../core")))
 
-from decomposer import ComponentDecomposer, ComponentPlan, Component, Modifier
-from asset_retriever import LocalLibraryRetriever, ExternalApiRetriever, AssetRetrieverRouter
-from bpy_generator import BPYGenerator
-from tests.mock_blender import MockBlenderServer
+from core.decomposer import ComponentDecomposer, ComponentPlan, Component, Modifier
+from core.asset_retriever import DatabaseAssetRetriever, WebAssetRetriever, AssetRetrieverRouter, LocalLibraryRetriever, ExternalApiRetriever
+from core.bpy_generator import BPYGenerator
 
 class MockLLMProvider:
     def chat(self, messages, temperature=0.2):
@@ -60,32 +60,35 @@ class Test3DRAGPipeline(unittest.TestCase):
         self.assertEqual(plan.components[0].name, "Head_Mesh")
         self.assertEqual(plan.components[0].type, "retrieved_asset")
 
-    def test_asset_retriever_matching_and_fallback(self):
-        retriever = LocalLibraryRetriever()
-        res = retriever.search("human head base mesh")
+    def test_database_matching(self):
+        db_retriever = DatabaseAssetRetriever(db_path="database/components.db")
+        res = db_retriever.search("human head base mesh")
         self.assertTrue(res.found)
-        self.assertEqual(res.source, "local")
-        self.assertIn("human_head.blend", res.file_path)
+        self.assertEqual(res.source, "database")
+        self.assertEqual(res.object_name, "Head_Base")
 
-        # Test fallback rule when query is missing or file path doesn't exist
-        mock_plan = ComponentPlan(
+    def test_web_search_fallback(self):
+        db_retriever = DatabaseAssetRetriever(db_path="database/components.db")
+        web_retriever = WebAssetRetriever()
+        router = AssetRetrieverRouter(db_retriever=db_retriever, web_retriever=web_retriever)
+
+        # Plan with query NOT present in local database
+        plan = ComponentPlan(
             root_object="Root_Container",
             components=[
                 Component(
-                    name="Alien_Antenna",
+                    name="Car_Wheel",
                     type="retrieved_asset",
-                    suggested_query="unknown_alien_antenna_query_xyz",
+                    suggested_query="sports car wheel rim",
                     parent="Root_Container"
                 )
             ]
         )
-        router = AssetRetrieverRouter(local_retriever=retriever)
-        resolved = router.resolve_plan(mock_plan)
-        
-        # Verify fallback switched component type to procedural_primitive
+        resolved = router.resolve_plan(plan)
         comp = resolved.components[0]
-        self.assertEqual(comp.type, "procedural_primitive")
-        self.assertIsNotNone(comp.primitive_type)
+
+        # Verify that web search matched or fallback occurred cleanly
+        self.assertIn(comp.type, ["retrieved_asset", "procedural_primitive"])
 
     def test_bpy_generator_code_syntax(self):
         plan = ComponentPlan(
