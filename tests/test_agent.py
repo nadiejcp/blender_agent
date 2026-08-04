@@ -90,5 +90,34 @@ Action Input: {}
         finally:
             server.stop()
 
+    def test_run_pipeline_logging(self):
+        server = MockBlenderServer(port=9878)
+        server.start()
+        time.sleep(0.2)
+        try:
+            cfg = {
+                "bridge": {"host": "127.0.0.1", "port": 9878},
+                "llm": {"provider": "ollama"}
+            }
+            dispatcher = ToolDispatcher(cfg)
+            agent = BlenderAgent(cfg, tool_dispatcher=dispatcher)
+            from tests.test_decomposer_and_retriever import MockLLMProvider
+            agent.decomposer.llm = MockLLMProvider()
+
+            res = agent.run_pipeline("Create a head model")
+            self.assertEqual(res["status"], "success")
+
+            log_filepath = agent.logger.log_filepath
+            self.assertTrue(os.path.exists(log_filepath))
+            with open(log_filepath, "r", encoding="utf-8") as f:
+                log_content = f.read()
+            self.assertIn("Phase 1: Initial Component Plan", log_content)
+            self.assertIn("Phase 2: Resolved Component Plan", log_content)
+            self.assertIn("Phase 3: Generated BPY Script", log_content)
+            self.assertIn("Execution Phase: Blender Execution Result", log_content)
+            self.assertIn("FINAL AGENT RESULT:", log_content)
+        finally:
+            server.stop()
+
 if __name__ == "__main__":
     unittest.main()

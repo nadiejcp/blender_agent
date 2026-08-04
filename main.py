@@ -8,7 +8,7 @@ from dotenv import load_dotenv
 from config.system_prompts import REACT_AGENT_SYSTEM_PROMPT
 from core.agent import MultiPhaseBlenderAgent
 from tools import ToolDispatcher
-from tools.blender_launcher import ensure_blender_running
+from tools.blender_launcher import ensure_blender_running, find_blender_executable
 
 def load_configuration(config_path="config/settings.yaml"):
     load_dotenv()
@@ -18,7 +18,7 @@ def load_configuration(config_path="config/settings.yaml"):
             "host": os.getenv("BRIDGE_HOST", "127.0.0.1"),
             "port": int(os.getenv("BRIDGE_PORT", 9876)),
             "timeout": 15,
-            "blender_executable": os.getenv("BLENDER_PATH", r"C:\Program Files\Blender Foundation\Blender 3.2\blender.exe"),
+            "blender_executable": find_blender_executable(os.getenv("BLENDER_PATH")),
             "default_blend_file": os.getenv("FILENAME", "character.blend")
         },
         "llm": {
@@ -47,6 +47,9 @@ def load_configuration(config_path="config/settings.yaml"):
         except Exception as e:
             print(f"Warning: Could not read {config_path}: {e}")
 
+    # Ensure blender_executable is automatically found if missing or invalid
+    config["bridge"]["blender_executable"] = find_blender_executable(config["bridge"].get("blender_executable"))
+
     return config
 
 def main():
@@ -57,6 +60,7 @@ def main():
     config = load_configuration()
     print(f"Provider: {config['llm']['provider']} | Model: {config['llm']['model']}")
     print(f"Bridge Target: {config['bridge']['host']}:{config['bridge']['port']}")
+    print(f"Blender Executable: {config['bridge']['blender_executable']}")
 
     # Auto-ensure Blender background process/bridge server is running
     ensure_blender_running(config)

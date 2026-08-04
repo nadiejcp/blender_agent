@@ -76,8 +76,8 @@ class BPYGenerator:
             except Exception:
                 asset_info = None
 
-        if asset_info and isinstance(asset_info, dict) and "file_path" in asset_info:
-            file_path = asset_info["file_path"].replace("\\", "\\\\")
+        if asset_info and isinstance(asset_info, dict) and asset_info.get("file_path"):
+            file_path = str(asset_info["file_path"]).replace("\\", "\\\\")
             obj_name = asset_info.get("object_name", "")
             lines.append(f"    # Append retrieved asset from {file_path}")
             lines.append(f"    asset_filepath = r'{file_path}'")

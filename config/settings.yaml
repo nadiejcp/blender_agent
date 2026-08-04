@@ -6,7 +6,6 @@ bridge:
   timeout: 10
   buffer_size: 65536
   fallback_subprocess: true
-  blender_executable: "C:\\Program Files\\Blender Foundation\\Blender 3.2\\blender.exe"
   default_blend_file: "character.blend"
 
 llm:

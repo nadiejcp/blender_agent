@@ -73,7 +73,6 @@ bridge:
   port: 9876
   timeout: 10
   fallback_subprocess: true
-  blender_executable: "C:\\Program Files\\Blender Foundation\\Blender 3.2\\blender.exe"
   default_blend_file: "character.blend"
 
 llm:

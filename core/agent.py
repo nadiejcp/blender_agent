@@ -41,22 +41,26 @@ class MultiPhaseBlenderAgent:
         print(f"[Phase 1 Complete] Decomposed object into root '{initial_plan.root_object}' with {len(initial_plan.components)} components:")
         for c in initial_plan.components:
             print(f"  - Component: {c.name} | Type: {c.type} | Shape/Query: {c.suggested_query or c.primitive_type}")
+        self.logger.log_phase("Phase 1: Initial Component Plan", initial_plan)
 
         # --- Phase 2: Asset Retrieval Router & Fallback ---
         print("\n[Phase 2] Routing components to Asset Retriever / Primitive Fallbacks...")
         resolved_plan: ComponentPlan = self.asset_router.resolve_plan(initial_plan)
         print("[Phase 2 Complete] Resolved ComponentPlan ready for assembly.")
+        self.logger.log_phase("Phase 2: Resolved Component Plan", resolved_plan)
 
         # --- Phase 3: BPY Scene Assembly Script Generation ---
         print("\n[Phase 3] Generating standardized Blender Python (bpy) assembly code...")
         bpy_script = self.generator.generate_code(resolved_plan)
         print(f"[Phase 3 Complete] Generated {len(bpy_script.splitlines())} lines of python code.")
+        self.logger.log_phase("Phase 3: Generated BPY Script", bpy_script)
 
         # --- Execution Phase: Dispatching to Blender ---
         print("\n[Execution Phase] Sending Python code to Blender bridge/executor...")
         execution_result = self.tool_dispatcher.dispatch("execute_code", bpy_script)
         print("\n[Blender Execution Result]:")
         print(execution_result)
+        self.logger.log_phase("Execution Phase: Blender Execution Result", execution_result)
 
         # Log Session End
         self.logger.log_session_end(execution_result)

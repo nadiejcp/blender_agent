@@ -3,8 +3,9 @@ Logging module for recording Agent actions, generated code, and observations to 
 """
 
 import os
+import json
 from datetime import datetime
-from typing import Optional
+from typing import Optional, Any
 
 class AgentLogger:
     def __init__(self, log_dir: str = "logs"):
@@ -32,6 +33,19 @@ class AgentLogger:
             if observation:
                 f.write(f"[Observation]:\n{observation}\n")
             f.write("\n" + "-" * 40 + "\n\n")
+
+    def log_step(self, step_name: str, content: Optional[Any] = None):
+        with open(self.log_filepath, "a", encoding="utf-8") as f:
+            f.write(f"--- [{step_name}] ---\n")
+            if hasattr(content, "model_dump"):
+                f.write(json.dumps(content.model_dump(), indent=2) + "\n")
+            elif isinstance(content, (dict, list)):
+                f.write(json.dumps(content, indent=2) + "\n")
+            elif content is not None:
+                f.write(f"{str(content)}\n")
+            f.write("\n" + "-" * 40 + "\n\n")
+
+    log_phase = log_step
 
     def log_session_end(self, final_result: str):
         with open(self.log_filepath, "a", encoding="utf-8") as f:

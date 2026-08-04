@@ -7,9 +7,67 @@ import subprocess
 import time
 import os
 import sys
-from typing import Dict, Any
+import glob
+import shutil
+from typing import Dict, Any, Optional
 
 _blender_process = None
+
+def find_blender_executable(override_path: Optional[str] = None) -> str:
+    """
+    Finds the Blender executable path automatically.
+    1. If override_path is provided and exists on disk, returns it.
+    2. Checks if 'blender' or 'blender.exe' is available in system PATH.
+    3. Searches standard installation directories per OS, returning the highest version found.
+    4. Falls back to override_path or 'blender'.
+    """
+    if override_path and os.path.exists(override_path):
+        return os.path.abspath(override_path)
+
+    # 1. Check system PATH
+    which_path = shutil.which("blender") or shutil.which("blender.exe")
+    if which_path:
+        return which_path
+
+    # 2. Check standard installation locations per platform
+    candidates = []
+
+    if sys.platform == "win32":
+        search_dirs = [
+            r"C:\Program Files\Blender Foundation",
+            r"C:\Program Files (x86)\Blender Foundation",
+            os.path.expandvars(r"%LOCALAPPDATA%\Programs\Blender Foundation"),
+            r"C:\Program Files (x86)\Steam\steamapps\common\Blender",
+            r"C:\Program Files\Steam\steamapps\common\Blender",
+        ]
+        for base in search_dirs:
+            if os.path.exists(base):
+                found = glob.glob(os.path.join(base, "*", "blender.exe")) + glob.glob(os.path.join(base, "blender.exe"))
+                candidates.extend(found)
+    elif sys.platform == "darwin":
+        mac_paths = [
+            "/Applications/Blender.app/Contents/MacOS/Blender",
+            os.path.expanduser("~/Applications/Blender.app/Contents/MacOS/Blender"),
+        ]
+        for p in mac_paths:
+            if os.path.exists(p):
+                candidates.append(p)
+    else:  # Linux / Unix
+        linux_paths = [
+            "/usr/bin/blender",
+            "/usr/local/bin/blender",
+            "/snap/bin/blender",
+            os.path.expanduser("~/.local/bin/blender"),
+        ]
+        for p in linux_paths:
+            if os.path.exists(p):
+                candidates.append(p)
+
+    if candidates:
+        candidates.sort(reverse=True)
+        return os.path.abspath(candidates[0])
+
+    return override_path or "blender"
 
 def is_bridge_alive(host: str = "127.0.0.1", port: int = 9876, timeout: float = 1.0) -> bool:
     try:
@@ -20,10 +78,11 @@ def is_bridge_alive(host: str = "127.0.0.1", port: int = 9876, timeout: float = 
     except (ConnectionRefusedError, socket.timeout, OSError):
         return False
 
-def ensure_blend_file_exists(blend_filepath: str, blender_exe: str = "blender") -> str:
+def ensure_blend_file_exists(blend_filepath: str, blender_exe: Optional[str] = None) -> str:
     """Check if target blend file exists, create empty blend file if missing."""
     if not blend_filepath:
         return ""
+    blender_exe = find_blender_executable(blender_exe)
     abs_path = os.path.abspath(blend_filepath)
     if not os.path.exists(abs_path):
         print(f"[Launcher] Target blend file '{blend_filepath}' not found. Creating initial file at {abs_path}...")
@@ -50,7 +109,7 @@ def ensure_blender_running(config: Dict[str, Any]) -> bool:
     bridge_cfg = config.get("bridge", {})
     host = bridge_cfg.get("host", "127.0.0.1")
     port = bridge_cfg.get("port", 9876)
-    blender_exe = bridge_cfg.get("blender_executable", "blender")
+    blender_exe = find_blender_executable(bridge_cfg.get("blender_executable"))
     default_blend = bridge_cfg.get("default_blend_file", "character.blend")
 
     # Always ensure character.blend exists on disk before launching
